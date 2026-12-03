@@ -19,7 +19,20 @@ $users = computed(function () {
         return collect();
     }
 
-    return $untergebene->pluck('name', 'id');
+    $collator = new \Collator('de_DE');
+
+    return $untergebene
+        ->filter(fn (object $user): bool => (bool) $user->active)
+        ->sort(function (object $left, object $right) use ($collator): int {
+            $byLastName = $collator->compare((string) $left->nachname, (string) $right->nachname) ?: 0;
+
+            if ($byLastName !== 0) {
+                return $byLastName;
+            }
+
+            return $collator->compare((string) $left->vorname, (string) $right->vorname) ?: 0;
+        })
+        ->pluck('name', 'id');
 });
 
 ?>
