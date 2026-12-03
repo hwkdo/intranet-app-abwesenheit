@@ -70,6 +70,18 @@ $mailboxDelegationNotAllowed = computed(fn () => $this->userId !== null
     && $this->userId !== auth()->id()
     && ! AbwesenheitUserPreferences::allowsSupervisorMailboxDelegationFor($this->targetUser));
 
+$mailboxBlockedBySwitchUser = computed(fn (): bool => session()->has('original_user'));
+
+$mailboxDelegationDisabled = computed(fn (): bool => $this->mailboxMustNotBeDelegated
+    || $this->mailboxBlockedBySwitchUser
+    || $this->mailboxDelegationNotAllowed);
+
+$updatedEmailDelegate = function (bool $value): void {
+    if ($value && $this->mailboxDelegationDisabled) {
+        $this->email_delegate = false;
+    }
+};
+
 $outlookStatus = computed(function () {
     $outlook = $this->abwesenheitStatus['outlook'] ?? null;
     if (is_array($outlook)) {
@@ -98,7 +110,7 @@ $save = function (): void {
         }
 
         $emailDelegate = $this->email_delegate;
-        if ($this->mailboxMustNotBeDelegated || $this->mailboxDelegationNotAllowed) {
+        if ($this->mailboxDelegationDisabled) {
             $emailDelegate = false;
         }
 

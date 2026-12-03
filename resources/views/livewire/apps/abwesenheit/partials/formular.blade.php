@@ -76,12 +76,26 @@
         $mailboxActive = false;
     }
 
+    $mailboxSwitchDescription = null;
+    $mailboxAccessWarning = null;
+
     if ($this->mailboxMustNotBeDelegated) {
         $mailboxSwitchDescription = 'Delegierung dieses Postfachs ist aufgrund des Beauftragtenwesens nicht erlaubt.';
+    } elseif ($this->mailboxBlockedBySwitchUser) {
+        $mailboxSwitchDescription = 'Delegierung dieses Postfachs ist bei der Verwendung von Switch-User nicht erlaubt.';
     } elseif ($this->mailboxDelegationNotAllowed) {
         $mailboxSwitchDescription = 'Der Mitarbeiter hat nicht zugestimmt, dass Vorgesetzte bei Abwesenheit sein Postfach delegieren dürfen.';
     } else {
-        $mailboxSwitchDescription = 'Die Vertretung darf das Postfach öffnen.';
+        $ownMailbox = $this->userId === null || (int) $this->userId === (int) auth()->id();
+        $mailboxAccessWarning = $ownMailbox
+            ? [
+                'heading' => 'Die Vertretung erhält Zugriff auf Ihr E-Mail-Postfach',
+                'text' => 'Wenn Sie diese Option aktivieren, kann die gewählte Vertretung Ihr Postfach öffnen und Ihre E-Mails lesen.',
+            ]
+            : [
+                'heading' => 'Die Vertretung erhält Zugriff auf dieses E-Mail-Postfach',
+                'text' => 'Wenn Sie diese Option aktivieren, kann die gewählte Vertretung das Postfach von '.$this->targetUser->name.' öffnen und die E-Mails lesen.',
+            ];
     }
 
     $channels = [
@@ -214,13 +228,21 @@
                         <flux:switch wire:model.live="call_forwarding" align="left" />
                     </x-intranet-app-abwesenheit::setting-row>
 
-                    <x-intranet-app-abwesenheit::setting-row label="E-Mail Postfach bereitstellen" :description="$mailboxSwitchDescription">
-                        <flux:switch
-                            wire:model.live="email_delegate"
-                            align="left"
-                            :disabled="$this->mailboxMustNotBeDelegated || $this->mailboxDelegationNotAllowed"
-                        />
-                    </x-intranet-app-abwesenheit::setting-row>
+                    <div>
+                        <x-intranet-app-abwesenheit::setting-row label="E-Mail Postfach bereitstellen" :description="$mailboxSwitchDescription">
+                            <flux:switch
+                                wire:model.live="email_delegate"
+                                align="left"
+                                :disabled="$this->mailboxDelegationDisabled"
+                            />
+                        </x-intranet-app-abwesenheit::setting-row>
+                        @if ($mailboxAccessWarning)
+                            <flux:callout class="mb-4" color="amber" icon="exclamation-triangle">
+                                <flux:callout.heading>{{ $mailboxAccessWarning['heading'] }}</flux:callout.heading>
+                                <flux:callout.text>{{ $mailboxAccessWarning['text'] }}</flux:callout.text>
+                            </flux:callout>
+                        @endif
+                    </div>
 
                     <x-intranet-app-abwesenheit::setting-row label="d3 Postfach umleiten" description="Dokumente im d3-Postfach gehen an die Vertretung.">
                         <flux:switch wire:model.live="d3_forwarding" align="left" />

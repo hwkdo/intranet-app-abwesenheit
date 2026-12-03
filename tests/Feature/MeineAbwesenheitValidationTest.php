@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Hwkdo\IntranetAppAbwesenheit\Data\AbwesenheitApplyResult;
+use Hwkdo\IntranetAppAbwesenheit\Data\AbwesenheitStoreData;
 use Hwkdo\IntranetAppAbwesenheit\Services\AbwesenheitService;
 use Livewire\Volt\Volt;
 use Spatie\Permission\Models\Permission;
@@ -48,6 +49,46 @@ test('meine abwesenheit zeigt postfach-delegierung als statuszeile', function ()
         ->actingAs($user)
         ->assertSee('Postfach delegiert an Anna Vertreter')
         ->assertDontSee('Keine Postfach-Delegierung eingerichtet');
+});
+
+test('switch-user deaktiviert die postfach-bereitstellung und speichert sie aus', function (): void {
+    $actor = User::factory()->create(['active' => true]);
+    $user = User::factory()->create(['active' => true]);
+    $user->givePermissionTo('see-app-abwesenheit');
+
+    session(['original_user' => $actor->id]);
+
+    $service = mockMeineAbwesenheitShow();
+    $service->shouldReceive('apply')
+        ->once()
+        ->withArgs(function (User $target, AbwesenheitStoreData $data) use ($user): bool {
+            return $target->is($user) && $data->email_delegate === false;
+        })
+        ->andReturn(new AbwesenheitApplyResult(warnings: []));
+
+    Volt::test('apps.abwesenheit.meine')
+        ->actingAs($user)
+        ->assertSet('email_delegate', false)
+        ->assertSee('Delegierung dieses Postfachs ist bei der Verwendung von Switch-User nicht erlaubt.')
+        ->assertDontSee('Die Vertretung erhält Zugriff auf Ihr E-Mail-Postfach')
+        ->set('email_delegate', true)
+        ->assertSet('email_delegate', false)
+        ->set('vertreter', 'vertreter.user')
+        ->set('call_forwarding', false)
+        ->call('save')
+        ->assertHasNoErrors();
+});
+
+test('normale nutzer sehen den hinweis zum postfachzugriff der vertretung', function (): void {
+    $user = User::factory()->create(['active' => true]);
+    $user->givePermissionTo('see-app-abwesenheit');
+
+    mockMeineAbwesenheitShow();
+
+    Volt::test('apps.abwesenheit.meine')
+        ->actingAs($user)
+        ->assertSee('Die Vertretung erhält Zugriff auf Ihr E-Mail-Postfach')
+        ->assertSee('kann die gewählte Vertretung Ihr Postfach öffnen und Ihre E-Mails lesen.');
 });
 
 test('erweiterter modus verlangt telefon-vertreter nur bei aktiver umleitung', function (): void {
